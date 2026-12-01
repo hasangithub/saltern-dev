@@ -14,16 +14,16 @@ $batchName = optional($firstRefund->refundBatch)->name ?? '';
 </small>
 <h3>Yahai: {{ $yahaiName }}</h3>
 
-<table>
+<table style="width: 100%; table-layout: fixed;">
     <thead>
         <tr>
-            <th style="width:20px;">Saltern</th>
-            <th style="width:40px;">Owner</th>
-            <th style="width:30px;">Voucher ID</th>
-            <th style="width:40px;">Bank</th>
-            <th style="width:30px;">Chq No</th>
-            <th style="width:20px;" class="text-right">30% Amount</th>
-            <th style="width:40px;" class="text-right">Signature</th>
+           <th style="width: 5%;">Saltern</th>
+            <th style="width: 24%;">Owner</th>
+            <th style="width: 6%;">Voucher ID</th>
+            <th style="width: 10%;">Bank</th>
+            <th style="width: 8%;">Chq No</th>
+            <th style="width: 13%;" class="text-right">30% Amount</th>
+            <th style="width: 34%;" class="text-right">Signature</th>
         </tr>
     </thead>
     <tbody>
