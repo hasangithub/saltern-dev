@@ -35,7 +35,7 @@ class ReportController extends Controller
     public function indexRefund(Request $request)
     {
         $yahaies = Yahai::all();
-    
+
         return view('reports.refund.index', compact('yahaies'));
     }
 
@@ -549,7 +549,7 @@ class ReportController extends Controller
             'from_date' => 'nullable|date',
             'to_date' => 'nullable|date',
         ]);
-    
+
         $data = $service->prepare($request->all());
 
         $pdf = Pdf::loadView('reports.staffLoan.print-staff-loan', $data)
@@ -639,7 +639,7 @@ class ReportController extends Controller
     }
 
     public function staffLoanReport(Request $request, StaffLoanReportService $service)
-    { 
+    {
         $request->validate([
             'user_id' => 'nullable',
             'from_date' => 'nullable|date',
@@ -647,7 +647,7 @@ class ReportController extends Controller
         ]);
 
         $data = $service->prepare($request->all());
-      
+
         return view('reports.staffLoan.staff_loan_report', $data);
     }
 
@@ -704,7 +704,7 @@ class ReportController extends Controller
         return view('reports.refund.result', compact('yahaies', 'owners', 'buyers', 'entries'));
     }
 
-    public function printOwnerProduction (Request $request)
+    public function printOwnerProduction(Request $request)
     {
         $yahaies = Yahai::all();
         $owners = Membership::all();
@@ -734,12 +734,12 @@ class ReportController extends Controller
         }
 
         $pdf = Pdf::loadView('reports.production.owner-production-print', compact('yahaies', 'owners', 'buyers', 'entries', 'fromDate', 'toDate', 'show30', 'showLoanPaid'))
-        ->setPaper('a4', 'portrait');
+            ->setPaper('a4', 'portrait');
 
         return $pdf->stream('owner-production-report.pdf');
     }
 
-    public function printRefund (Request $request)
+    public function printRefund(Request $request)
     {
         $yahaies = Yahai::all();
         $owners = Membership::all();
@@ -761,7 +761,7 @@ class ReportController extends Controller
         }
 
         $pdf = Pdf::loadView('reports.refund.refund-print', compact('yahaies', 'owners', 'buyers', 'entries'))
-        ->setPaper('a4', 'portrait');
+            ->setPaper('a4', 'portrait');
 
         return $pdf->stream('owner-production-report.pdf');
     }
@@ -1272,7 +1272,7 @@ class ReportController extends Controller
         if ($request->filled('place_id')) {
             $query->where('place_id', $request->place_id);
         }
-    
+
 
         $vouchers = $query->orderBy('created_at', 'desc')->get();
 
@@ -1285,12 +1285,12 @@ class ReportController extends Controller
             'from_date' => 'nullable|date',
             'to_date' => 'nullable|date|after_or_equal:from_date',
         ]);
-    
+
         $fromDate = Carbon::parse($request->from_date)->startOfDay();
         $toDate = Carbon::parse($request->to_date)->endOfDay();
-    
+
         $query = Inventory::with(['place']);
-    
+
         if ($request->filled('from_date') && $request->filled('to_date')) {
             $query->whereBetween('created_at', [
                 $fromDate,
@@ -1301,24 +1301,24 @@ class ReportController extends Controller
         if ($request->filled('place_id')) {
             $query->where('place_id', $request->place_id);
         }
-    
+
         $vouchers = $query->orderBy('created_at', 'desc')->get();
-    
+
         $totalAmount = $vouchers->sum('amount');
-    
+
         $pdf = Pdf::loadView('reports.inventory.report', [
             'vouchers' => $vouchers,
             'totalAmount' => $totalAmount,
             'fromDate' => $request->from_date,
             'toDate' => $request->to_date,
         ])
-        ->setPaper('A4', 'portrait')
-        ->setOptions([
-            'defaultFont' => 'DejaVu Sans',
-            'isHtml5ParserEnabled' => true,
-            'isRemoteEnabled' => true,
-        ]);
-    
+            ->setPaper('A4', 'portrait')
+            ->setOptions([
+                'defaultFont' => 'DejaVu Sans',
+                'isHtml5ParserEnabled' => true,
+                'isRemoteEnabled' => true,
+            ]);
+
         return $pdf->stream('inventory-report.pdf');
     }
 
@@ -1455,7 +1455,7 @@ class ReportController extends Controller
         return $pdf->stream('buyer-production-report.pdf');
     }
 
-public function annualProductionReport(Request $request)
+    public function annualProductionReport(Request $request)
     {
         $report = DB::table('weighbridge_entries')
             ->selectRaw('
@@ -1474,11 +1474,11 @@ public function annualProductionReport(Request $request)
 
         return view('reports.production.annual-production', compact('report'));
     }
-    
+
     public function printAnnualProduction(Request $request)
-    { 
+    {
         $report = WeighbridgeEntry::with('membership')
-    ->selectRaw('
+            ->selectRaw('
         membership_id,
         YEAR(transaction_date) as year,
         SUM(CASE WHEN culture = "Ag Salt" THEN bags_count ELSE 0 END) as ag_salt,
@@ -1486,13 +1486,13 @@ public function annualProductionReport(Request $request)
         SUM(CASE WHEN culture = "maha" THEN bags_count ELSE 0 END) as maha,
         SUM(bags_count) as total
     ')
-    ->where('membership_id', $request->membership_id)
-    ->whereYear('transaction_date', '>=', 2025)
-    ->where('status', 'approved')
-    ->groupBy('membership_id', DB::raw('YEAR(transaction_date)'))
-    ->orderBy('membership_id')
-    ->orderBy('year')
-    ->get();
+            ->where('membership_id', $request->membership_id)
+            ->whereYear('transaction_date', '>=', 2025)
+            ->where('status', 'approved')
+            ->groupBy('membership_id', DB::raw('YEAR(transaction_date)'))
+            ->orderBy('membership_id')
+            ->orderBy('year')
+            ->get();
         //$report = json_decode(json_encode($report), true);
 
 
@@ -1507,9 +1507,9 @@ public function annualProductionReport(Request $request)
         $batch = RefundBatch::with([
             'serviceChargeRefunds.memberships.saltern.yahai',
             'serviceChargeRefunds.memberships.owner',
-            'serviceChargeRefunds.refund_batch'
+            'serviceChargeRefunds.refundBatch'
         ])->findOrFail($id);
-    
+
         // group refunds by Yahai -> Saltern -> Membership
         $grouped = $batch->serviceChargeRefunds
             ->sortBy(fn($r) => $r->memberships->saltern->yahai->id) // Yahai order
@@ -1519,13 +1519,535 @@ public function annualProductionReport(Request $request)
                     ->sortBy(fn($r) => $r->memberships->saltern->id) // Saltern order
                     ->groupBy(fn($r) => $r->memberships->saltern->id); // group by Saltern
             });
-            
-         // Pass data to Blade PDF view
-    $pdf = PDF::loadView('refund_batches.service-charge-refund-print', [
-        'batch' => $batch,
-        'grouped' => $grouped
-    ])->setPaper('a4', 'landscape'); // or 'landscape'
 
-    return $pdf->stream("Refund_Batch_{$batch->id}.pdf");
+        // Pass data to Blade PDF view
+        $pdf = PDF::loadView('refund_batches.service-charge-refund-print', [
+            'batch' => $batch,
+            'grouped' => $grouped
+        ])->setPaper('a4', 'landscape'); // or 'landscape'
+
+        return $pdf->stream("Refund_Batch_{$batch->id}.pdf");
+    }
+
+    public function monthlyIncomeExpense(Request $request)
+    {
+        $request->validate([
+            'year' => 'nullable|integer|min:2000|max:2100',
+        ]);
+
+        $year = $request->year ?? now()->year;
+
+        /*
+        |--------------------------------------------------------------------------
+        | Get Income and Expense Account Groups
+        |--------------------------------------------------------------------------
+        */
+
+        $accountGroups = AccountGroup::with([
+            'subAccountGroups.ledgers'
+        ])
+            ->whereIn('name', ['Income', 'Expenses'])
+            ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Get all ledger IDs belonging to Income / Expenses
+        |--------------------------------------------------------------------------
+        */
+
+        $ledgerIds = $accountGroups
+            ->flatMap(function ($group) {
+                return $group->subAccountGroups
+                    ->flatMap(function ($subGroup) {
+                        return $subGroup->ledgers->pluck('id');
+                    });
+            })
+            ->unique()
+            ->values();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Monthly journal totals
+        |--------------------------------------------------------------------------
+        |
+        | Result:
+        |
+        | ledger_id | month | debit | credit
+        |
+        */
+
+        $monthlyEntries = JournalDetail::query()
+            ->select([
+                'journal_details.ledger_id',
+            ])
+            ->selectRaw(
+                'MONTH(journal_entries.journal_date) as month'
+            )
+            ->selectRaw(
+                'SUM(journal_details.debit_amount) as debit'
+            )
+            ->selectRaw(
+                'SUM(journal_details.credit_amount) as credit'
+            )
+            ->join(
+                'journal_entries',
+                'journal_entries.id',
+                '=',
+                'journal_details.journal_id'
+            )
+            ->whereIn('journal_details.ledger_id', $ledgerIds)
+            ->whereYear('journal_entries.journal_date', $year)
+            ->groupBy(
+                'journal_details.ledger_id',
+                DB::raw('MONTH(journal_entries.journal_date)')
+            )
+            ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Convert to easy lookup
+        |--------------------------------------------------------------------------
+        |
+        | $monthlyLookup[ledger_id][month]
+        |
+        */
+
+        $monthlyLookup = [];
+
+        foreach ($monthlyEntries as $entry) {
+            $monthlyLookup[$entry->ledger_id][$entry->month] = [
+                'debit' => (float) $entry->debit,
+                'credit' => (float) $entry->credit,
+            ];
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Build Report
+        |--------------------------------------------------------------------------
+        */
+
+        $report = [
+            'Income' => [],
+            'Expenses' => [],
+        ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Monthly totals
+        |--------------------------------------------------------------------------
+        */
+
+        $incomeMonthlyTotals = array_fill(1, 12, 0);
+        $expenseMonthlyTotals = array_fill(1, 12, 0);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Process Account Groups
+        |--------------------------------------------------------------------------
+        */
+
+        foreach ($accountGroups as $group) {
+
+            $groupName = $group->name;
+
+            foreach ($group->subAccountGroups as $subGroup) {
+
+                $subGroupData = [
+                    'name' => $subGroup->name,
+                    'months' => array_fill(1, 12, 0),
+                    'ledgers' => [],
+                ];
+
+                foreach ($subGroup->ledgers as $ledger) {
+
+                    $ledgerData = [
+                        'id' => $ledger->id,
+                        'name' => $ledger->name,
+                        'months' => array_fill(1, 12, 0),
+                        'total' => 0,
+                    ];
+
+                    for ($month = 1; $month <= 12; $month++) {
+
+                        $debit = $monthlyLookup[$ledger->id][$month]['debit'] ?? 0;
+                        $credit = $monthlyLookup[$ledger->id][$month]['credit'] ?? 0;
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | Income
+                        |--------------------------------------------------------------------------
+                        |
+                        | Income = Credit - Debit
+                        |
+                        */
+
+                        if ($groupName === 'Income') {
+                            $amount = $credit - $debit;
+                        }
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | Expenses
+                        |--------------------------------------------------------------------------
+                        |
+                        | Expense = Debit - Credit
+                        |
+                        */ else {
+                            $amount = $debit - $credit;
+                        }
+
+                        $ledgerData['months'][$month] = $amount;
+
+                        $ledgerData['total'] += $amount;
+
+                        $subGroupData['months'][$month] += $amount;
+
+                        if ($groupName === 'Income') {
+                            $incomeMonthlyTotals[$month] += $amount;
+                        } else {
+                            $expenseMonthlyTotals[$month] += $amount;
+                        }
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Add Ledger
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $subGroupData['ledgers'][] = $ledgerData;
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | Add Sub Account
+                |--------------------------------------------------------------------------
+                */
+
+                $report[$groupName][] = $subGroupData;
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Net Profit
+        |--------------------------------------------------------------------------
+        */
+
+        $netProfitMonthly = [];
+
+        $totalIncome = 0;
+        $totalExpense = 0;
+        $totalNetProfit = 0;
+
+        for ($month = 1; $month <= 12; $month++) {
+
+            $income = $incomeMonthlyTotals[$month];
+            $expense = $expenseMonthlyTotals[$month];
+
+            $netProfit = $income - $expense;
+
+            $netProfitMonthly[$month] = $netProfit;
+
+            $totalIncome += $income;
+            $totalExpense += $expense;
+            $totalNetProfit += $netProfit;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Month Names
+        |--------------------------------------------------------------------------
+        */
+
+        $months = [];
+
+        for ($month = 1; $month <= 12; $month++) {
+            $months[$month] = Carbon::create()
+                ->month($month)
+                ->format('M');
+        }
+
+        return view(
+            'reports.monthly_income_expense',
+            compact(
+                'year',
+                'report',
+                'months',
+                'incomeMonthlyTotals',
+                'expenseMonthlyTotals',
+                'netProfitMonthly',
+                'totalIncome',
+                'totalExpense',
+                'totalNetProfit'
+            )
+        );
+    }
+
+    public function yearlyIncomeExpense(Request $request)
+    {
+        $request->validate([
+            'year' => 'nullable|integer|min:2000|max:2100',
+        ]);
+
+        $selectedYear = $request->filled('year')
+            ? (int) $request->year
+            : now()->year;
+
+        /*
+    |--------------------------------------------------------------------------
+    | Last 5 years including selected year
+    |--------------------------------------------------------------------------
+    */
+
+        $years = [];
+
+        for ($i = 4; $i >= 0; $i--) {
+            $years[] = $selectedYear - $i;
+        }
+
+        /*
+    |--------------------------------------------------------------------------
+    | Get Income & Expense Account Groups
+    |--------------------------------------------------------------------------
+    */
+
+        $accountGroups = AccountGroup::with([
+            'subAccountGroups.ledgers'
+        ])
+            ->whereIn('name', ['Income', 'Expenses'])
+            ->get();
+
+        /*
+    |--------------------------------------------------------------------------
+    | Get Ledger IDs
+    |--------------------------------------------------------------------------
+    */
+
+        $ledgerIds = $accountGroups
+            ->flatMap(function ($group) {
+
+                return $group->subAccountGroups
+                    ->flatMap(function ($subGroup) {
+
+                        return $subGroup->ledgers->pluck('id');
+                    });
+            })
+            ->unique()
+            ->values();
+
+        /*
+    |--------------------------------------------------------------------------
+    | Get journal totals grouped by ledger and year
+    |--------------------------------------------------------------------------
+    */
+
+        $yearlyEntries = JournalDetail::query()
+            ->select([
+                'journal_details.ledger_id',
+            ])
+            ->selectRaw(
+                'YEAR(journal_entries.journal_date) as year'
+            )
+            ->selectRaw(
+                'SUM(journal_details.debit_amount) as debit'
+            )
+            ->selectRaw(
+                'SUM(journal_details.credit_amount) as credit'
+            )
+            ->join(
+                'journal_entries',
+                'journal_entries.id',
+                '=',
+                'journal_details.journal_id'
+            )
+            ->whereIn(
+                'journal_details.ledger_id',
+                $ledgerIds
+            )
+            ->whereBetween(
+                'journal_entries.journal_date',
+                [
+                    $years[0] . '-01-01',
+                    $years[4] . '-12-31',
+                ]
+            )
+            ->groupBy(
+                'journal_details.ledger_id',
+                DB::raw('YEAR(journal_entries.journal_date)')
+            )
+            ->get();
+
+        /*
+    |--------------------------------------------------------------------------
+    | Create lookup
+    |--------------------------------------------------------------------------
+    |
+    | $yearlyLookup[ledger_id][year]
+    |
+    */
+
+        $yearlyLookup = [];
+
+        foreach ($yearlyEntries as $entry) {
+
+            $yearlyLookup[$entry->ledger_id][$entry->year] = [
+                'debit' => (float) $entry->debit,
+                'credit' => (float) $entry->credit,
+            ];
+        }
+
+        /*
+    |--------------------------------------------------------------------------
+    | Report structure
+    |--------------------------------------------------------------------------
+    */
+
+        $report = [
+            'Income' => [],
+            'Expenses' => [],
+        ];
+
+        /*
+    |--------------------------------------------------------------------------
+    | Totals
+    |--------------------------------------------------------------------------
+    */
+
+        $incomeYearlyTotals = array_fill_keys($years, 0);
+
+        $expenseYearlyTotals = array_fill_keys($years, 0);
+
+        /*
+    |--------------------------------------------------------------------------
+    | Process Income & Expenses
+    |--------------------------------------------------------------------------
+    */
+
+        foreach ($accountGroups as $group) {
+
+            $groupName = $group->name;
+
+            foreach ($group->subAccountGroups as $subGroup) {
+
+                $subGroupData = [
+                    'name' => $subGroup->name,
+                    'years' => array_fill_keys($years, 0),
+                    'ledgers' => [],
+                ];
+
+                foreach ($subGroup->ledgers as $ledger) {
+
+                    $ledgerData = [
+                        'id' => $ledger->id,
+                        'name' => $ledger->name,
+                        'years' => array_fill_keys($years, 0),
+                        'total' => 0,
+                    ];
+
+                    foreach ($years as $year) {
+
+                        $debit =
+                            $yearlyLookup[$ledger->id][$year]['debit']
+                            ?? 0;
+
+                        $credit =
+                            $yearlyLookup[$ledger->id][$year]['credit']
+                            ?? 0;
+
+                        /*
+                    |--------------------------------------------------------------------------
+                    | Income
+                    |--------------------------------------------------------------------------
+                    */
+
+                        if ($groupName === 'Income') {
+
+                            $amount = $credit - $debit;
+
+                            $incomeYearlyTotals[$year] += $amount;
+                        }
+
+                        /*
+                    |--------------------------------------------------------------------------
+                    | Expenses
+                    |--------------------------------------------------------------------------
+                    */ else {
+
+                            $amount = $debit - $credit;
+
+                            $expenseYearlyTotals[$year] += $amount;
+                        }
+
+                        /*
+                    |--------------------------------------------------------------------------
+                    | Ledger
+                    |--------------------------------------------------------------------------
+                    */
+
+                        $ledgerData['years'][$year] = $amount;
+
+                        $ledgerData['total'] += $amount;
+
+                        /*
+                    |--------------------------------------------------------------------------
+                    | Sub Account
+                    |--------------------------------------------------------------------------
+                    */
+
+                        $subGroupData['years'][$year] += $amount;
+                    }
+
+                    $subGroupData['ledgers'][] = $ledgerData;
+                }
+
+                $report[$groupName][] = $subGroupData;
+            }
+        }
+
+        /*
+    |--------------------------------------------------------------------------
+    | Net Profit
+    |--------------------------------------------------------------------------
+    */
+
+        $netProfitYearly = [];
+
+        $totalIncome = 0;
+        $totalExpense = 0;
+        $totalNetProfit = 0;
+
+        foreach ($years as $year) {
+
+            $income = $incomeYearlyTotals[$year];
+
+            $expense = $expenseYearlyTotals[$year];
+
+            $netProfit = $income - $expense;
+
+            $netProfitYearly[$year] = $netProfit;
+
+            $totalIncome += $income;
+
+            $totalExpense += $expense;
+
+            $totalNetProfit += $netProfit;
+        }
+
+        return view(
+            'reports.yearly_income_expense',
+            compact(
+                'selectedYear',
+                'years',
+                'report',
+                'incomeYearlyTotals',
+                'expenseYearlyTotals',
+                'netProfitYearly',
+                'totalIncome',
+                'totalExpense',
+                'totalNetProfit'
+            )
+        );
     }
 }
