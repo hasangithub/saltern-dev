@@ -1,16 +1,15 @@
 @extends('layout.a4_landscape')
-@section('section-title', ' Service Charge Refund')
+@section('section-title', ' Production area development fund 30%')
 @section('content')
 
 @foreach($grouped as $yahaiId => $salterns)
     @php
         $firstRefund = $salterns->first()->first();
         $yahaiName = optional($firstRefund->memberships->saltern->yahai)->name ?? 'Unknown Yahai';
-        $batchName = optional($firstRefund->refund_batch)->name ?? '';
+        $batchName = optional($firstRefund->refundBatch)->name ?? '';
     @endphp
 
     <h3>Yahai: {{ $yahaiName }}</h3>
-    <h3>Batch: {{ $batchName }}</h3>
 
     <table>
         <thead>
