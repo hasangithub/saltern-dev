@@ -351,7 +351,7 @@ class VoucherController extends Controller
     // Store refund voucher
     public function storeRefundVoucher(Request $request)
     {
-        dd($request);
+        
         $validated = $request->validate([
             'refund_id' => 'required|exists:service_charge_refunds,id',
             'name' => 'required|string|max:255',

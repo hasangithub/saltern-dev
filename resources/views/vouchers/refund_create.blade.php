@@ -48,7 +48,7 @@
                         <div class="form-group">
                             <label for="description">Description</label>
                             <textarea name="description" id="description" class="form-control"
-                                required>30% Service Charge Refund</textarea>
+                                required>Production area development fund 30%</textarea>
                         </div>
 
                         <div class="form-group">
