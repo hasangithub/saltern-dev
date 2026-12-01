@@ -66,9 +66,11 @@ class ServiceChargeRefundBatchController extends Controller
                 $batch->date_to
             ])
             ->whereNull('refund_id')
+            ->whereNotNull('tare_weight')
             ->selectRaw('membership_id, SUM(total_amount) as total')
             ->groupBy('membership_id')
             ->get();
+            
 
         foreach ($entries as $row) {
 
