@@ -173,7 +173,7 @@
             {{-- CHEQUE NUMBER --}}
             @if(!empty($cheque->cheque_no))
             <div class="cheque-number">
-                {{ $cheque->cheque_no }}
+               
             </div>
             @endif
 
