@@ -1,6 +1,6 @@
-
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="UTF-8">
     <title>Test Refund Cheque</title>
@@ -15,12 +15,14 @@
             box-sizing: border-box;
         }
 
-        html, body {
+        html,
+        body {
             margin: 0;
             padding: 0;
             width: 88mm;
             height: 177mm;
-            font-family: DejaVu Sans, sans-serif;
+            font-family: "DejaVu Sans", sans-serif;
+            font-weight: bold;
             color: #000;
         }
 
@@ -67,41 +69,48 @@
 
         /*
         |--------------------------------------------------------------------------
-        | CHEQUE FIELD POSITIONS
+        | CHEQUE FIELD POSITIONS (177mm x 88mm landscape coordinates)
         |--------------------------------------------------------------------------
-        | These are initial estimated positions.
-        | Adjust them according to your actual Amana cheque.
         */
 
-        /* Cheque number */
+        /* Optional cheque number */
         .cheque-number {
             position: absolute;
-            top: 4mm;
-            left: 12mm;
+            top: 3.5mm;
+            left: 10mm;
             width: 40mm;
-            font-size: 9pt;
+            font-size: 8.5pt;
         }
 
-        /* Date */
+        /* 8-box date row: [D][D][M][M][2][0][Y][Y] */
         .cheque-date {
             position: absolute;
-            top: 8mm;
-            right: 10mm;
-            width: 45mm;
-            text-align: center;
-            font-size: 11pt;
-            letter-spacing: 3px;
-            font-weight: bold;
+            top: 8.5mm;
+            right: 8.5mm;
+            width: 44mm;
+            font-size: 11.5pt;
+            line-height: 1;
+            white-space: nowrap;
         }
 
-        /* Payee name */
+        .date-digit {
+            display: inline-block;
+            width: 5.5mm;
+            text-align: center;
+        }
+
+        /* '2' and '0' are already pre-printed on the cheque leaflet */
+        .date-preprinted-20 {
+            visibility: hidden;
+        }
+
+        /* Payee name ("Pay ______ or Order") */
         .cheque-payee {
             position: absolute;
-            top: 25mm;
-            left: 12mm;
-            width: 150mm;
-            font-size: 12pt;
-            font-weight: bold;
+            top: 22.5mm;
+            left: 20mm;
+            width: 144mm;
+            font-size: 11pt;
             white-space: nowrap;
             overflow: hidden;
         }
@@ -109,23 +118,21 @@
         /* Amount in words */
         .cheque-words {
             position: absolute;
-            top: 39mm;
-            left: 12mm;
-            width: 105mm;
-            font-size: 10pt;
-            line-height: 1.5;
-            font-weight: bold;
+            top: 32.5mm;
+            left: 24mm;
+            width: 100mm;
+            font-size: 9.5pt;
+            line-height: 1.45;
         }
 
         /* Numeric amount */
         .cheque-amount {
             position: absolute;
-            top: 39mm;
-            right: 10mm;
-            width: 43mm;
-            text-align: center;
-            font-size: 12pt;
-            font-weight: bold;
+            top: 34.5mm;
+            right: 9.5mm;
+            width: 42mm;
+            text-align: right;
+            font-size: 11.5pt;
             white-space: nowrap;
         }
 
@@ -136,7 +143,8 @@
         */
 
         @media print {
-            html, body {
+            html,
+            body {
                 width: 88mm;
                 height: 177mm;
                 margin: 0;
@@ -154,40 +162,51 @@
 
 <body>
 
-<div class="cheque-page">
+    <div class="cheque-page">
 
-    <div class="cheque-layout">
+        <div class="cheque-layout">
 
-        {{-- CHEQUE NUMBER --}}
-        @if(!empty($cheque->cheque_no))
+            {{-- CHEQUE NUMBER --}}
+            @if(!empty($cheque->cheque_no))
             <div class="cheque-number">
                 {{ $cheque->cheque_no }}
             </div>
-        @endif
+            @endif
 
-        {{-- DATE --}}
-        <div class="cheque-date">
-            {{ \Carbon\Carbon::parse($cheque->cheque_date)->format('dmY') }}
-        </div>
+            @php
+                $date = \Carbon\Carbon::parse($cheque->cheque_date ?? '2026-12-03');
+                $d1 = substr($date->format('d'), 0, 1);
+                $d2 = substr($date->format('d'), 1, 1);
+                $m1 = substr($date->format('m'), 0, 1);
+                $m2 = substr($date->format('m'), 1, 1);
+                $y1 = substr($date->format('y'), 0, 1); // 2
+                $y2 = substr($date->format('y'), 1, 1); // 6
+            @endphp
 
-        {{-- PAYEE NAME --}}
-        <div class="cheque-payee">
-            {{ $cheque->name }}
-        </div>
+            {{-- DATE: DDMM + [20 pre-printed] + YY --}}
+            <div class="cheque-date">
+                <span class="date-digit date-d1">{{ $d1 }}</span><span class="date-digit date-d2">{{ $d2 }}</span><span class="date-digit date-m1">{{ $m1 }}</span><span class="date-digit date-m2">{{ $m2 }}</span><span class="date-digit date-preprinted-20">2</span><span class="date-digit date-preprinted-20">0</span><span class="date-digit date-y1">{{ $y1 }}</span><span class="date-digit date-y2">{{ $y2 }}</span>
+            </div>
 
-        {{-- AMOUNT IN WORDS --}}
-        <div class="cheque-words">
-            **{{ $amountWords }}
-        </div>
+            {{-- PAYEE NAME --}}
+            <div class="cheque-payee">
+                ** {{ strtoupper($cheque->name) }} **
+            </div>
 
-        {{-- NUMERIC AMOUNT --}}
-        <div class="cheque-amount">
-            **{{ number_format((float) $cheque->amount, 2) }}**
+            {{-- AMOUNT IN WORDS --}}
+            <div class="cheque-words">
+                ** {{ $amountWords }} **
+            </div>
+
+            {{-- NUMERIC AMOUNT --}}
+            <div class="cheque-amount">
+                ** {{ number_format((float) $cheque->amount, 2) }} **
+            </div>
+
         </div>
 
     </div>
 
-</div>
-
 </body>
+
 </html>
