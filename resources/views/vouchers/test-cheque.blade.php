@@ -132,7 +132,7 @@
     .cheque-amount {
         position: absolute;
         top: 34.5mm;
-        right: 9.5mm;
+        right: 20mm;
         width: 42mm;
         text-align: right;
         font-size: 11.5pt;
