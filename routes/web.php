@@ -74,8 +74,8 @@ Route::middleware(['auth:web'])->group(function () {
 
     Route::get('/weighbridge-test/data', [WeighbridgeEntryController::class, 'data'])->name('weighbridge_entries.data');
     Route::get('/voucher/data', [VoucherController::class, 'data'])->name('vouchers.data');
-Route::get('/test-refund-cheque', [VoucherController::class, 'testPrintRefundCheque'])
-    ->name('test.refund.cheque');
+    Route::get('/test-refund-cheque', [VoucherController::class, 'testPrintRefundCheque'])
+        ->name('test.refund.cheque');
 
     Route::get('/weighbridge/entries', [WeighbridgeEntryController::class, 'index'])->name('weighbridge_entries.index');
     Route::get('/weighbridge/entries/create', [WeighbridgeEntryController::class, 'create'])->name('weighbridge_entries.create');
@@ -119,6 +119,11 @@ Route::get('/test-refund-cheque', [VoucherController::class, 'testPrintRefundChe
         Route::get('refund/create', [VoucherController::class, 'createRefundVoucher'])->name('vouchers.refund.create');
         Route::post('refund/store', [VoucherController::class, 'storeRefundVoucher'])->name('vouchers.refund.store');
     });
+
+    Route::get(
+        '/vouchers/refund/{voucher}/print-cheque',
+        [VoucherController::class, 'printRefundCheque']
+    )->name('vouchers.refund.print-cheque');
 
     Route::prefix('service-charge-refunds')->group(function () {
         Route::get('/', [ServiceChargeRefundBatchController::class, 'index'])
@@ -191,8 +196,8 @@ Route::get('/test-refund-cheque', [VoucherController::class, 'testPrintRefundChe
     Route::get('/reports/refund-report/generate', [ReportController::class, 'generateRefund'])->name('refund.report.generate');
     Route::get('/reports/refund-report/print', [ReportController::class, 'printRefund'])->name('refund.report.print');
     Route::get('service-charge-refunds/{id}/print', [ReportController::class, 'printServiceChargeRefund'])->name('service-charge-refund.print'); // print report
-    Route::get('/reports/monthly-income-expense',[ReportController::class, 'monthlyIncomeExpense'])->name('reports.monthly-income-expense');
-    Route::get('/reports/yearly-income-expense',[ReportController::class, 'yearlyIncomeExpense'])->name('reports.yearly-income-expense');
+    Route::get('/reports/monthly-income-expense', [ReportController::class, 'monthlyIncomeExpense'])->name('reports.monthly-income-expense');
+    Route::get('/reports/yearly-income-expense', [ReportController::class, 'yearlyIncomeExpense'])->name('reports.yearly-income-expense');
 
     Route::resource('sub-account-groups', SubAccountGroupController::class);
     Route::resource('ledgers', LedgerController::class);
@@ -314,7 +319,7 @@ Route::middleware(['auth:web'])->group(function () {
     Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::resource('roles', RoleController::class);
 
-      Route::get('/system-logs', [SystemLogController::class, 'index'])
+    Route::get('/system-logs', [SystemLogController::class, 'index'])
         ->name('system-logs.index');
 
     Route::get('/system-logs/{activity}', [SystemLogController::class, 'show'])
@@ -327,7 +332,7 @@ Route::middleware(['auth:web'])->group(function () {
     );
 });
 Route::resource('owner-loans', OwnerLoanController::class);
-Route::delete('/owner-loans/{ownerLoan}',[OwnerLoanController::class, 'adminDestroy'])->name('owner-loans.Fstaff-loans');
+Route::delete('/owner-loans/{ownerLoan}', [OwnerLoanController::class, 'adminDestroy'])->name('owner-loans.Fstaff-loans');
 
 Route::get('/owner/dashboard', [DashboardController::class, 'ownerIndex'])->name('owner.dashboard');
 Route::resource('owner-loan-repayments', OwnerLoanRepaymentController::class);
@@ -396,7 +401,7 @@ Route::prefix('admin/staff-loans')->group(function () {
 
     Route::post('/admin/owner-loans', [StaffLoanController::class, 'adminStoreStaffLoan'])->name('admin.staff_loans.store');
 
-    Route::delete('/{staffLoan}',[StaffLoanController::class, 'staffDestroy'])->name('admin.staff-loans.staff-destroy');
+    Route::delete('/{staffLoan}', [StaffLoanController::class, 'staffDestroy'])->name('admin.staff-loans.staff-destroy');
 });
 
 
