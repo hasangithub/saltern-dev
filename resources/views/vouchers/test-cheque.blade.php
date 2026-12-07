@@ -207,7 +207,7 @@
 
             {{-- NUMERIC AMOUNT --}}
             <div class="cheque-amount">
-                ** {{ number_format((float) $cheque->amount, 2) }} **
+                 {{ number_format((float) $cheque->amount, 2, '.', ',') }}
             </div>
 
         </div>

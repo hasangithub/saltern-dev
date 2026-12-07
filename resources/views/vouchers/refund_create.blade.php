@@ -76,7 +76,8 @@
                                 <option value=""></option>
                                 @foreach($paymentMethods as $method)
                                 <option value="{{ $method->id }}" {{ $method->id == 1 ? 'selected' : '' }}>
-                                    {{ $method->payment_method_name }}</option>
+                                    {{ $method->payment_method_name }}
+                                </option>
                                 @endforeach
                             </select>
                         </div>
@@ -91,7 +92,9 @@
                                     <select name="bank_sub_ledger_id" id="bank" class="form-control">
                                         <option value=""></option>
                                         @foreach($banks as $bank)
-                                        <option value="{{ $bank->id }}"  {{ $bank->id == 107 ? 'selected' : '' }}>{{ $bank->name }}</option>
+                                        <option value="{{ $bank->id }}" {{ $bank->id == 107 ? 'selected' : '' }}>
+                                            {{ $bank->name }}
+                                        </option>
                                         @endforeach
                                     </select>
                                     <div id="balanceDisplay" class="mt-2 text-success font-weight-bold"></div>
@@ -110,7 +113,7 @@
                                 <div class="form-group">
                                     <label for="cheque_date">Cheque Date</label>
                                     <input type="date" name="cheque_date" id="cheque_date" class="form-control"
-                                    value="{{ date('Y-m-d') }}">
+                                        value="{{ date('Y-m-d') }}">
                                 </div>
                             </div>
                         </div>
@@ -153,8 +156,13 @@
                     </div>
                 </div>
 
-                <button type="submit" id="saveTransaction" class="btn btn-primary" onclick="this.disabled=true; this.form.submit();">
+                <button type="submit" name="action" value="save" class="btn btn-primary">
                     <i class="fas fa-save"></i> Save Voucher
+                </button>
+
+                <button type="submit" name="action" value="print" class="btn btn-success">
+                    <i class="fas fa-save"></i>
+                    <i class="fas fa-print"></i> Save & Print Cheque
                 </button>
             </form>
         </div>
@@ -176,150 +184,236 @@
 <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.7/dist/sweetalert2.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.7/dist/sweetalert2.min.js"></script>
 <script>
-$(document).ready(function() {
+    $(document).ready(function() {
 
-    /* ------------------------------
-       AUTO FILL REFUND FIELDS
-    ------------------------------ */
-    $("#refund_id").on("change", function() {
-        let selected = $(this).find(":selected");
+        $('#transactionForm').on('submit', function(e) {
 
-        $("#amount").val(selected.data("amount") || "");
-        $("#name").val(selected.data("owner") || "");
+            const submitter = e.originalEvent?.submitter;
+            const action = submitter ? submitter.value : 'save';
 
-        let address = "";
-        if (selected.data("yahai")) address += selected.data("yahai");
-        if (selected.data("saltern")) address += " - " + selected.data("saltern");
-        $("#address").val(address.trim());
-    });
+            // Normal save
+            if (action !== 'print') {
+                return true;
+            }
 
+            e.preventDefault();
 
-    /* ------------------------------
-       PAYMENT METHOD (DEFAULT BANK)
-    ------------------------------ */
+            const form = this;
 
-    function toggleBankFields() {
-        const paymentMethod = $("#payment_method").val();
+            // Open popup immediately
+            const printWindow = window.open(
+                'about:blank',
+                'refundChequePrint',
+                'width=900,height=700,scrollbars=yes,resizable=yes'
+            );
 
-        if (paymentMethod == "1") { // 1 = BANK
-            $("#bankDetails").show();
+            if (!printWindow) {
+                Swal.fire('Popup Blocked', 'Please allow popups.', 'warning');
+                return;
+            }
 
-            $("#cheque_no").attr("required", true);
-            $("#cheque_date").attr("required", true);
-            $("#bank").attr("required", true);
+            const button = $('#savePrintBtn');
 
-        } else {
-            $("#bankDetails").hide();
+            button.prop('disabled', true);
 
-            $("#cheque_no").removeAttr("required");
-            $("#cheque_date").removeAttr("required");
-            $("#bank").removeAttr("required");
-        }
-    }
+            // Submit to the original Laravel route
+            $.ajax({
+                url: form.getAttribute('action'),
+                type: 'POST',
+                data: $(form).serialize() + '&action=print',
+                dataType: 'json',
 
-    // Run on page load
-    toggleBankFields();
+                success: function(response) {
 
-    // Run on change
-    $("#payment_method").on("change", toggleBankFields);
+                    if (response.success) {
 
+                        // Load PDF in popup
+                        printWindow.location.href = response.print_url + '#toolbar=1&navpanes=0&view=FitH';
 
+                        printWindow.onload = function() {
+                            printWindow.focus();
+                            printWindow.print();
+                        };
 
-    /* ------------------------------
-       BANK BALANCE FETCH
-    ------------------------------ */
-    const baseUrlBal = "{{ url('/subledger-balance') }}";
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: response.message,
+                            confirmButtonText: 'OK'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                window.location.reload();
+                            }
+                        });
 
-    $("#bank").on("change", function() {
-        $("#balanceDisplay").html("");
-        const subledgerId = $(this).val();
+                    } else {
+                        printWindow.close();
+                    }
+                },
 
-        if (!subledgerId) return;
+                error: function(xhr) {
 
-        fetch(`${baseUrlBal}/${subledgerId}`)
-            .then(res => res.json())
-            .then(data => {
-                $("#balanceDisplay").html(
-                    "Current Balance: Rs. " + Number(data.balance).toLocaleString()
-                );
+                    printWindow.close();
+
+                    console.log(xhr.responseText);
+
+                    let message = xhr.responseJSON?.message || 'Unable to save voucher.';
+
+                    if (xhr.responseJSON?.errors) {
+                        message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                    }
+
+                    Swal.fire('Error!', message, 'error');
+                },
+
+                complete: function() {
+                    button.prop('disabled', false);
+                }
             });
-    });
 
-    $("#bank").trigger("change");
+        });
+        /* ------------------------------
+           AUTO FILL REFUND FIELDS
+        ------------------------------ */
+        $("#refund_id").on("change", function() {
+            let selected = $(this).find(":selected");
+
+            $("#amount").val(selected.data("amount") || "");
+            $("#name").val(selected.data("owner") || "");
+
+            let address = "";
+            if (selected.data("yahai")) address += selected.data("yahai");
+            if (selected.data("saltern")) address += " - " + selected.data("saltern");
+            $("#address").val(address.trim());
+        });
+
+
+        /* ------------------------------
+           PAYMENT METHOD (DEFAULT BANK)
+        ------------------------------ */
+
+        function toggleBankFields() {
+            const paymentMethod = $("#payment_method").val();
+
+            if (paymentMethod == "1") { // 1 = BANK
+                $("#bankDetails").show();
+
+                $("#cheque_no").attr("required", true);
+                $("#cheque_date").attr("required", true);
+                $("#bank").attr("required", true);
+
+            } else {
+                $("#bankDetails").hide();
+
+                $("#cheque_no").removeAttr("required");
+                $("#cheque_date").removeAttr("required");
+                $("#bank").removeAttr("required");
+            }
+        }
+
+        // Run on page load
+        toggleBankFields();
+
+        // Run on change
+        $("#payment_method").on("change", toggleBankFields);
 
 
 
-    /* ------------------------------
-       SUB ACCOUNT → LOAD LEDGERS
-    ------------------------------ */
-    function loadLedger(subAccountId, defaultLedgerId = null) {
-        $('#ledger').prop('disabled', true).empty().append(
-            '<option value="">Select Ledgers</option>'
-        );
+        /* ------------------------------
+           BANK BALANCE FETCH
+        ------------------------------ */
+        const baseUrlBal = "{{ url('/subledger-balance') }}";
 
-        if (!subAccountId) return;
+        $("#bank").on("change", function() {
+            $("#balanceDisplay").html("");
+            const subledgerId = $(this).val();
 
-        $.ajax({
-            url: "{{ url('api/subaccount-ledgers') }}/" + subAccountId,
-            type: "GET",
-            success: function(response) {
-                response.forEach(led => {
-                    $('#ledger').append(
-                        `<option value="${led.id}">${led.name}</option>`
+            if (!subledgerId) return;
+
+            fetch(`${baseUrlBal}/${subledgerId}`)
+                .then(res => res.json())
+                .then(data => {
+                    $("#balanceDisplay").html(
+                        "Current Balance: Rs. " + Number(data.balance).toLocaleString()
                     );
                 });
-                $('#ledger').prop('disabled', false);
+        });
 
-                // Set default ledger if provided
-                if (defaultLedgerId) {
-                    $('#ledger').val(defaultLedgerId).trigger('change');
+        $("#bank").trigger("change");
+
+
+
+        /* ------------------------------
+           SUB ACCOUNT → LOAD LEDGERS
+        ------------------------------ */
+        function loadLedger(subAccountId, defaultLedgerId = null) {
+            $('#ledger').prop('disabled', true).empty().append(
+                '<option value="">Select Ledgers</option>'
+            );
+
+            if (!subAccountId) return;
+
+            $.ajax({
+                url: "{{ url('api/subaccount-ledgers') }}/" + subAccountId,
+                type: "GET",
+                success: function(response) {
+                    response.forEach(led => {
+                        $('#ledger').append(
+                            `<option value="${led.id}">${led.name}</option>`
+                        );
+                    });
+                    $('#ledger').prop('disabled', false);
+
+                    // Set default ledger if provided
+                    if (defaultLedgerId) {
+                        $('#ledger').val(defaultLedgerId).trigger('change');
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Error fetching ledgers :', error);
                 }
-            },
-            error: function(xhr, status, error) {
-                console.error('Error fetching ledgers :', error);
+            });
+        }
+
+
+
+
+
+        /* ------------------------------
+           LEDGER → LOAD SUB LEDGERS
+        ------------------------------ */
+        $("#ledger").on("change", function() {
+            const ledgerId = $(this).val();
+            const subLedgerSelect = $("#sub_ledger");
+
+            subLedgerSelect.html('<option value="">-- Select Sub-Ledger --</option>');
+
+            if (ledgerId) {
+                const url = "{{ route('api.subledgers', ':ledgerId') }}".replace(':ledgerId', ledgerId);
+
+                fetch(url)
+                    .then(response => response.json())
+                    .then(data => {
+                        data.forEach(sl => {
+                            subLedgerSelect.append(
+                                `<option value="${sl.id}">${sl.name}</option>`);
+                        });
+                    });
             }
         });
-    }
 
+        const defaultSubAccount = '30';
+        const defaultLedger = '176';
 
+        $('#sub_account').val(defaultSubAccount);
+        loadLedger(defaultSubAccount, defaultLedger);
 
+        $('#sub_account').change(function() {
+            const subAccountId = $(this).val();
+            loadLedger(subAccountId);
+        });
 
-
-    /* ------------------------------
-       LEDGER → LOAD SUB LEDGERS
-    ------------------------------ */
-    $("#ledger").on("change", function() {
-        const ledgerId = $(this).val();
-        const subLedgerSelect = $("#sub_ledger");
-
-        subLedgerSelect.html('<option value="">-- Select Sub-Ledger --</option>');
-
-        if (ledgerId) {
-            const url = "{{ route('api.subledgers', ':ledgerId') }}".replace(':ledgerId', ledgerId);
-
-            fetch(url)
-                .then(response => response.json())
-                .then(data => {
-                    data.forEach(sl => {
-                        subLedgerSelect.append(
-                            `<option value="${sl.id}">${sl.name}</option>`);
-                    });
-                });
-        }
     });
-
-    const defaultSubAccount = '30';
-    const defaultLedger = '176';
-
-    $('#sub_account').val(defaultSubAccount);
-    loadLedger(defaultSubAccount, defaultLedger);
-
-    $('#sub_account').change(function() {
-        const subAccountId = $(this).val();
-        loadLedger(subAccountId);
-    });
-
-});
 </script>
 
 @endpush

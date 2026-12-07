@@ -19,6 +19,7 @@ use Illuminate\Validation\Rule;
 use App\Models\ServiceChargeRefund;
 use App\Models\WeighbridgeEntry;
 use Yajra\DataTables\Facades\DataTables;
+use Illuminate\Support\Facades\DB;
 
 class VoucherController extends Controller
 {
@@ -349,9 +350,9 @@ class VoucherController extends Controller
     }
 
     // Store refund voucher
-    public function storeRefundVoucher(Request $request)
+    public function storeRefundVoucherOld(Request $request)
     {
-        
+
         $validated = $request->validate([
             'refund_id' => 'required|exists:service_charge_refunds,id',
             'name' => 'required|string|max:255',
@@ -417,6 +418,130 @@ class VoucherController extends Controller
         return redirect()->route('vouchers.refund.create')->with('success', 'Refund Voucher created successfully.');
     }
 
+
+    public function storeRefundVoucher(Request $request)
+    {
+        $validated = $request->validate([
+            'refund_id' => 'required|exists:service_charge_refunds,id',
+            'name' => 'required|string|max:255',
+            'address' => 'nullable|string|max:255',
+            'description' => 'required|string',
+            'payment_method_id' => 'required|exists:payment_methods,id',
+            'bank_sub_ledger_id' => 'nullable|exists:sub_ledgers,id',
+            'cheque_no' => 'nullable|string|max:50',
+            'cheque_date' => 'nullable|date',
+            'amount' => 'required|numeric|min:0',
+            'note' => 'nullable|string',
+            'ledger_id' => 'required',
+            'sub_ledger_id' => 'nullable|exists:sub_ledgers,id',
+            'action' => 'nullable|in:save,print',
+        ]);
+
+        $action = $validated['action'] ?? 'save';
+
+        // Validate cheque details when printing
+        if ($action === 'print') {
+            $request->validate([
+                'payment_method_id' => 'required|in:1',
+                'cheque_date' => 'required|date',
+                'amount' => 'required|numeric|gt:0',
+            ]);
+        }
+
+        // Remove action before inserting voucher
+        unset($validated['action']);
+
+        // Database transaction
+        $voucher = DB::transaction(function () use ($validated) {
+
+            // Lock refund record to prevent duplicate voucher creation
+            $refund = ServiceChargeRefund::where('id', $validated['refund_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Prevent creating another voucher for the same refund
+            if ($refund->voucher_id) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'refund_id' => 'A voucher has already been created for this refund.',
+                ]);
+            }
+
+            // Create voucher
+            $voucher = Voucher::create($validated);
+
+            // Update refund record
+            $refund->update([
+                'voucher_id' => $voucher->id
+            ]);
+
+            // Journal entry
+            $description = "Refund Voucher#" . $voucher->id . " " . $validated['description'];
+
+            if ($validated['payment_method_id'] == 1 && !empty($validated['cheque_no'])) {
+                $description .= " (Cheque No: " . $validated['cheque_no'] . ")";
+            }
+
+            $journal = JournalEntry::create([
+                'journal_date' => now()->toDateString(),
+                'description' => $description,
+            ]);
+
+            $membership = $refund->memberships;
+
+            $salternName = $membership->saltern->name ?? '-';
+            $yahaiName = $membership->saltern->yahai->name ?? '-';
+            $ownerName = $membership->owner->name_with_initial ?? '-';
+
+            $descriptionText = "Refund Voucher#{$voucher->id} | Membership#{$membership->id} | {$yahaiName} {$salternName} | {$ownerName}";
+
+            $details = [
+                [
+                    'journal_id' => $journal->id,
+                    'ledger_id' => $validated['ledger_id'],
+                    'sub_ledger_id' => $validated['sub_ledger_id'],
+                    'debit_amount' => $validated['amount'],
+                    'credit_amount' => null,
+                    'description' => $descriptionText,
+                ],
+                [
+                    'journal_id' => $journal->id,
+                    'ledger_id' => 11,
+                    'sub_ledger_id' => $validated['payment_method_id'] == 1
+                        ? $validated['bank_sub_ledger_id']
+                        : 103,
+                    'debit_amount' => null,
+                    'credit_amount' => $validated['amount'],
+                    'description' => $descriptionText,
+                ],
+            ];
+
+            JournalDetail::insert($details);
+
+            return $voucher;
+        });
+
+        // Transaction successfully committed
+
+        // Save & Print
+
+
+        if ($action === 'print') {
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Refund Voucher created successfully.',
+                'print_url' => route('vouchers.refund.print-cheque', $voucher->id),
+            ]);
+        }
+
+        // Normal Save
+        return redirect()
+            ->route('vouchers.refund.create')
+            ->with('success', 'Refund Voucher created successfully.');
+    }
+
+
+
     public function destroy(int $id)
     {
         abort_unless(auth()->user()->can('vouchers.delete'), 403);
@@ -447,18 +572,12 @@ class VoucherController extends Controller
             'cheque_no' => 'nullable|string|max:50',
         ]);
 
-        $amount = (float) $data['amount'];
+        // Format input cleanly to 2 decimal places as a string to avoid float drift
+        $normalizedAmount = number_format((float) $data['amount'], 2, '.', '');
+        [$rupeesPart, $centsPart] = explode('.', $normalizedAmount);
 
-        // Normalize the amount to two decimal places.
-        $amount = round($amount, 2);
-
-        $rupees = (int) floor($amount);
-        $cents = (int) round(($amount - $rupees) * 100);
-
-        if ($cents === 100) {
-            $rupees++;
-            $cents = 0;
-        }
+        $rupees = (int) $rupeesPart;
+        $cents = (int) $centsPart;
 
         $amountWords = $this->numberToWords($rupees) . ' Rupees';
 
@@ -473,7 +592,7 @@ class VoucherController extends Controller
             'name' => $data['name'],
             'cheque_date' => $data['cheque_date'],
             'cheque_no' => $data['cheque_no'] ?? null,
-            'amount' => $amount,
+            'amount' => $normalizedAmount,
         ];
 
         $pdf = Pdf::loadView('vouchers.test-cheque', compact(
@@ -484,57 +603,93 @@ class VoucherController extends Controller
         // 177mm x 88mm converted to PDF points.
         $pdf->setPaper([0, 0, 249.45, 501.73]);
 
-        return $pdf->stream('test-refund-cheque.pdf');
+        return response($pdf->output(), 200)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="refund-cheque.pdf"');
     }
-
     private function numberToWords(int $number): string
-{
-    if ($number === 0) {
-        return 'Zero';
+    {
+        if ($number === 0) {
+            return 'Zero';
+        }
+
+        $ones = [
+            '',
+            'One',
+            'Two',
+            'Three',
+            'Four',
+            'Five',
+            'Six',
+            'Seven',
+            'Eight',
+            'Nine',
+            'Ten',
+            'Eleven',
+            'Twelve',
+            'Thirteen',
+            'Fourteen',
+            'Fifteen',
+            'Sixteen',
+            'Seventeen',
+            'Eighteen',
+            'Nineteen',
+        ];
+
+        $tens = [
+            '',
+            '',
+            'Twenty',
+            'Thirty',
+            'Forty',
+            'Fifty',
+            'Sixty',
+            'Seventy',
+            'Eighty',
+            'Ninety',
+        ];
+
+        $convert = function ($n) use (&$convert, $ones, $tens): string {
+            if ($n < 20) {
+                return $ones[$n];
+            }
+
+            if ($n < 100) {
+                return $tens[(int) ($n / 10)]
+                    . ($n % 10 ? ' ' . $ones[$n % 10] : '');
+            }
+
+            if ($n < 1000) {
+                return $ones[(int) ($n / 100)] . ' Hundred'
+                    . ($n % 100 ? ' ' . $convert($n % 100) : '');
+            }
+
+            if ($n < 1000000) {
+                return $convert((int) ($n / 1000)) . ' Thousand'
+                    . ($n % 1000 ? ' ' . $convert($n % 1000) : '');
+            }
+
+            if ($n < 1000000000) {
+                return $convert((int) ($n / 1000000)) . ' Million'
+                    . ($n % 1000000 ? ' ' . $convert($n % 1000000) : '');
+            }
+
+            return $convert((int) ($n / 1000000000)) . ' Billion'
+                . ($n % 1000000000 ? ' ' . $convert($n % 1000000000) : '');
+        };
+
+        return $convert($number);
     }
 
-    $ones = [
-        '', 'One', 'Two', 'Three', 'Four', 'Five',
-        'Six', 'Seven', 'Eight', 'Nine', 'Ten',
-        'Eleven', 'Twelve', 'Thirteen', 'Fourteen',
-        'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen',
-        'Nineteen',
-    ];
+    public function printRefundCheque(Voucher $voucher)
+    {
+        $printRequest = Request::create('/', 'POST', [
+            'name' => $voucher->name,
+            'cheque_date' => $voucher->cheque_date,
+            'amount' => $voucher->amount,
+            'cheque_no' => $voucher->cheque_no,
+        ]);
 
-    $tens = [
-        '', '', 'Twenty', 'Thirty', 'Forty',
-        'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety',
-    ];
-
-    $convert = function ($n) use (&$convert, $ones, $tens): string {
-        if ($n < 20) {
-            return $ones[$n];
-        }
-
-        if ($n < 100) {
-            return $tens[(int) ($n / 10)]
-                . ($n % 10 ? ' ' . $ones[$n % 10] : '');
-        }
-
-        if ($n < 1000) {
-            return $ones[(int) ($n / 100)] . ' Hundred'
-                . ($n % 100 ? ' ' . $convert($n % 100) : '');
-        }
-
-        if ($n < 1000000) {
-            return $convert((int) ($n / 1000)) . ' Thousand'
-                . ($n % 1000 ? ' ' . $convert($n % 1000) : '');
-        }
-
-        if ($n < 1000000000) {
-            return $convert((int) ($n / 1000000)) . ' Million'
-                . ($n % 1000000 ? ' ' . $convert($n % 1000000) : '');
-        }
-
-        return $convert((int) ($n / 1000000000)) . ' Billion'
-            . ($n % 1000000000 ? ' ' . $convert($n % 1000000000) : '');
-    };
-
-    return $convert($number);
-}
+        return $this->testPrintRefundCheque($printRequest);
+    }
 }
