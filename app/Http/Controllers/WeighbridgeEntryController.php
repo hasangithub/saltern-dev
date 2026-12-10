@@ -84,6 +84,7 @@ class WeighbridgeEntryController extends Controller
                     $q->where('name', 'like', "%{$keyword}%");
                 });
             })
+            ->addColumn('culture', fn($entry) => $entry->culture)
             ->addColumn('net_weight', fn($entry) => $entry->net_weight)
             ->addColumn('bags', fn($entry) => $entry->bags_count)
             ->addColumn('amount', fn($entry) => number_format($entry->total_amount, 2))
@@ -190,6 +191,7 @@ class WeighbridgeEntryController extends Controller
 
     public function finalEdit($id)
     {
+        //abort_unless(auth()->user()->can('weighbridge_entries.2ndWeight'), 403);
         $data = WeighbridgeEntry::with(['membership'])->findOrFail($id);
         $yahaiId = $data->membership->saltern->yahai_id;
         $sideId  = $data->membership->saltern->yahai->side_id;
@@ -605,6 +607,7 @@ class WeighbridgeEntryController extends Controller
 
     public function show($id)
     {
+        //abort_unless(auth()->user()->can('weighbridge_entries.view'), 403);
         $weighbridgeEntry = WeighbridgeEntry::findOrFail($id);
 
         return view('weighbridge_entries.show', compact('weighbridgeEntry'));
@@ -666,6 +669,7 @@ class WeighbridgeEntryController extends Controller
 
     public function destroy($id)
         {
+            //abort_unless(auth()->user()->can('weighbridge_entries.delete'), 403);
             $entry = WeighbridgeEntry::findOrFail($id);
 
             $entry->deleted_by = auth('web')->id();
@@ -719,6 +723,7 @@ class WeighbridgeEntryController extends Controller
 
         public function edit($id)
         {
+            //abort_unless(auth()->user()->can('weighbridge_entries.edit'), 403);
             $entry = WeighbridgeEntry::with(['owner', 'buyer'])->findOrFail($id);
             $owners = Owner::all();
             $buyers = Buyer::all();
