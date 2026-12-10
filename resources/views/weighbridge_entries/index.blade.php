@@ -36,6 +36,7 @@
                                     <th>Owner</th>
                                     <th>Yahai</th>
                                     <th>Waikal</th>
+                                    <th>Culture</th>
                                     <th>Weight</th>
                                     <th>Bags</th>
                                     <th>Amount</th>
@@ -95,6 +96,9 @@ $(document).ready(function() {
             },
             {
                 data: 'waikal'
+            },
+            {
+                data: 'culture'
             },
             {
                 data: 'net_weight'
