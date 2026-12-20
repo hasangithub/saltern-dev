@@ -120,7 +120,7 @@
 /* Amount in words - moved up 3mm, 90mm width, starts 15mm from left */
 .cheque-words {
     position: absolute;
-    top: 29.5mm;
+    top: 31.5mm;
     left: 15mm;
     width: 90mm;
     font-size: 9.5pt;
